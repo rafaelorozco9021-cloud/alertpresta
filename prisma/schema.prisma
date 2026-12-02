@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Frequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum LoanStatus {
+  ACTIVE
+  PAID
+}
+
+enum InstallmentStatus {
+  PENDING
+  PAID
+}
+
+/// Parámetros por defecto que se proponen al crear un préstamo.
+model Setting {
+  id                Int       @id @default(autoincrement())
+  interestPercent   Decimal   @default(10) @db.Decimal(5, 2)
+  frequency         Frequency @default(WEEKLY)
+  installmentAmount Decimal   @default(50) @db.Decimal(12, 2)
+  updatedAt         DateTime  @updatedAt
+}
+
+model Client {
+  id        Int      @id @default(autoincrement())
+  firstName String
+  lastName  String
+  dni       String   @unique
+  phone     String?
+  address   String?
+  notes     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  loans Loan[]
+
+  @@index([dni])
+}
+
+model Loan {
+  id                Int       @id @default(autoincrement())
+  clientId          Int
+  principal         Decimal   @db.Decimal(12, 2)
+  interestPercent   Decimal   @db.Decimal(5, 2)
+  interestAmount    Decimal   @db.Decimal(12, 2)
+  totalAmount       Decimal   @db.Decimal(12, 2)
+  frequency         Frequency
+  installmentAmount Decimal   @db.Decimal(12, 2)
+  installmentsCount Int
+  startDate         DateTime  @db.Date
+  status            LoanStatus @default(ACTIVE)
+  createdAt         DateTime  @default(now())
+
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  installments Installment[]
+
+  @@index([clientId])
+  @@index([status])
+}
+
+model Installment {
+  id         Int               @id @default(autoincrement())
+  loanId     Int
+  number     Int
+  dueDate    DateTime          @db.Date
+  amount     Decimal           @db.Decimal(12, 2)
+  status     InstallmentStatus @default(PENDING)
+  paidAt     DateTime?
+  paidAmount Decimal?          @db.Decimal(12, 2)
+
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@unique([loanId, number])
+  @@index([loanId])
+  @@index([status])
+}

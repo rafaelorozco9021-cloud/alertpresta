@@ -1,0 +1,109 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-ink text-bone font-sans antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: hidden;
+  background-image:
+    radial-gradient(1100px 600px at 100% -10%, rgba(212, 175, 55, 0.09), transparent 62%),
+    radial-gradient(900px 520px at -10% 110%, rgba(212, 175, 55, 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(212, 175, 55, 0.3);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a3a;
+}
+
+@layer components {
+  .font-display {
+    font-family: "Playfair Display", Georgia, serif;
+  }
+
+  .gold-text {
+    @apply bg-gradient-to-r from-gold-light via-gold to-gold-dark bg-clip-text text-transparent;
+  }
+
+  .card {
+    @apply rounded-2xl border border-gold/15 bg-ink-card/80;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  }
+
+  .card-hover {
+    @apply transition duration-200 hover:border-gold/40 hover:shadow-gold;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-base text-bone placeholder:text-warm/50 outline-none transition focus:border-gold/60 focus:ring-2 focus:ring-gold/20 sm:text-sm;
+  }
+
+  .label {
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-warm;
+  }
+
+  .btn {
+    @apply inline-flex min-h-[44px] touch-manipulation items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0;
+  }
+
+  .btn-gold {
+    @apply bg-gradient-to-r from-gold-dark via-gold to-gold-light text-black shadow-lg shadow-gold/10 hover:brightness-110 active:scale-[0.99];
+  }
+
+  .btn-ghost {
+    @apply border border-white/10 bg-white/[0.02] text-bone hover:border-gold/40 hover:text-gold;
+  }
+
+  .btn-danger {
+    @apply border border-bad/40 bg-bad/10 text-bad hover:bg-bad/20;
+  }
+
+  .btn-ok {
+    @apply border border-ok/40 bg-ok/15 text-ok hover:bg-ok/25;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold;
+  }
+
+  .th {
+    @apply px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-warm;
+  }
+
+  .td {
+    @apply px-4 py-3 text-sm text-bone/90;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-white/[0.06];
+  }
+}
