@@ -13,7 +13,6 @@ import { buildSchedule } from "@/lib/loan";
 import { limaTodayISO } from "@/lib/date";
 import type {
   ClientDTO,
-  Frequency,
   LoanDTO,
   SettingsDTO,
 } from "@/lib/types";
@@ -24,9 +23,6 @@ import { Toast, useToast } from "@/components/ui/Toast";
 interface LoanForm {
   clientId: string;
   principal: string;
-  interestPercent: string;
-  frequency: Frequency;
-  installmentAmount: string;
   startDate: string;
 }
 
@@ -48,11 +44,9 @@ export default function PrestamosPage() {
   const [form, setForm] = useState<LoanForm>({
     clientId: "",
     principal: "",
-    interestPercent: String(FALLBACK_SETTINGS.interestPercent),
-    frequency: FALLBACK_SETTINGS.frequency,
-    installmentAmount: String(FALLBACK_SETTINGS.installmentAmount),
     startDate: limaTodayISO(),
   });
+  const [settings, setSettings] = useState<SettingsDTO>(FALLBACK_SETTINGS);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -82,17 +76,15 @@ export default function PrestamosPage() {
     setPreparing(true);
     setFormError(null);
     try {
-      const [settings, activeClients] = await Promise.all([
+      const [loadedSettings, activeClients] = await Promise.all([
         apiFetch<SettingsDTO>("/api/settings").catch(() => FALLBACK_SETTINGS),
         apiFetch<ClientDTO[]>("/api/clients?active=1"),
       ]);
+      setSettings(loadedSettings);
       setClients(activeClients);
       setForm({
         clientId: "",
         principal: "",
-        interestPercent: String(settings.interestPercent),
-        frequency: settings.frequency,
-        installmentAmount: String(settings.installmentAmount),
         startDate: limaTodayISO(),
       });
     } catch (err) {
@@ -104,25 +96,22 @@ export default function PrestamosPage() {
 
   const preview = useMemo(() => {
     const principal = Number(form.principal);
-    const installmentAmount = Number(form.installmentAmount);
-    const interestPercent = Number(form.interestPercent);
 
     if (!form.startDate) return null;
     if (!Number.isFinite(principal) || principal <= 0) return null;
-    if (!Number.isFinite(installmentAmount) || installmentAmount <= 0) return null;
 
     try {
       return buildSchedule({
         principal,
-        interestPercent: Number.isFinite(interestPercent) ? interestPercent : 0,
-        installmentAmount,
-        frequency: form.frequency,
+        interestPercent: settings.interestPercent,
+        installmentAmount: settings.installmentAmount,
+        frequency: settings.frequency,
         startDate: form.startDate,
       });
     } catch {
       return null;
     }
-  }, [form]);
+  }, [form, settings]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -133,7 +122,7 @@ export default function PrestamosPage() {
       return;
     }
     if (!preview) {
-      setFormError("Verifica el capital, el interés y el monto de la cuota.");
+      setFormError("Verifica el capital prestado.");
       return;
     }
 
@@ -144,9 +133,6 @@ export default function PrestamosPage() {
         body: JSON.stringify({
           clientId: Number(form.clientId),
           principal: Number(form.principal),
-          interestPercent: Number(form.interestPercent),
-          frequency: form.frequency,
-          installmentAmount: Number(form.installmentAmount),
           startDate: form.startDate,
         }),
       });
@@ -373,7 +359,7 @@ export default function PrestamosPage() {
         open={newOpen}
         onClose={() => setNewOpen(false)}
         title="Nuevo préstamo"
-        subtitle="Los valores se precargan desde Configuración; puedes ajustarlos."
+        subtitle="El interés, la frecuencia de cobro y la cuota se toman de Configuración."
         size="xl"
       >
         {preparing ? (
@@ -426,57 +412,6 @@ export default function PrestamosPage() {
                 />
               </div>
               <div>
-                <label className="label" htmlFor="interestPercent">
-                  Interés (%)
-                </label>
-                <input
-                  id="interestPercent"
-                  className="input"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.interestPercent}
-                  onChange={(event) =>
-                    setForm({ ...form, interestPercent: event.target.value })
-                  }
-                  required
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="frequency">
-                  Frecuencia de cobro
-                </label>
-                <select
-                  id="frequency"
-                  className="input"
-                  value={form.frequency}
-                  onChange={(event) =>
-                    setForm({ ...form, frequency: event.target.value as Frequency })
-                  }
-                >
-                  <option value="DAILY">Diaria</option>
-                  <option value="WEEKLY">Semanal</option>
-                  <option value="MONTHLY">Mensual</option>
-                </select>
-              </div>
-              <div>
-                <label className="label" htmlFor="installmentAmount">
-                  Monto de la cuota (S/)
-                </label>
-                <input
-                  id="installmentAmount"
-                  className="input"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.installmentAmount}
-                  onChange={(event) =>
-                    setForm({ ...form, installmentAmount: event.target.value })
-                  }
-                  required
-                />
-              </div>
-              <div className="sm:col-span-2">
                 <label className="label" htmlFor="startDate">
                   Fecha de inicio
                 </label>
@@ -490,6 +425,13 @@ export default function PrestamosPage() {
                 />
               </div>
             </div>
+
+            {/* Parámetros aplicados desde Configuración */}
+            <p className="rounded-xl border border-white/5 bg-white/[0.02] px-4 py-2.5 text-xs text-warm">
+              Según Configuración: {settings.interestPercent}% de interés ·{" "}
+              {frequencyLabel(settings.frequency)} · cuota{" "}
+              {formatMoney(settings.installmentAmount)}.
+            </p>
 
             {/* Vista previa del cronograma antes de confirmar */}
             <div className="rounded-2xl border border-gold/15 bg-black/30 p-4">
@@ -552,7 +494,7 @@ export default function PrestamosPage() {
                 </>
               ) : (
                 <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-warm">
-                  Ingresa un capital y un monto de cuota válidos para ver el cronograma.
+                  Ingresa un capital válido para ver el cronograma.
                 </p>
               )}
             </div>

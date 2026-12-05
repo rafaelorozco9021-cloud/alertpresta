@@ -50,9 +50,6 @@ export const loanCreateSchema = z.object({
     .number()
     .positive("El capital debe ser mayor a 0")
     .max(1_000_000_000),
-  interestPercent: z.coerce.number().min(0).max(1000).optional(),
-  frequency: z.enum(["DAILY", "WEEKLY", "MONTHLY"]).optional(),
-  installmentAmount: z.coerce.number().positive().max(1_000_000_000).optional(),
   startDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha de inicio debe ser YYYY-MM-DD"),

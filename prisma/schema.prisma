@@ -23,7 +23,7 @@ enum InstallmentStatus {
   PAID
 }
 
-/// Parámetros por defecto que se proponen al crear un préstamo.
+/// Parámetros aplicados al crear un préstamo.
 model Setting {
   id                Int       @id @default(autoincrement())
   interestPercent   Decimal   @default(10) @db.Decimal(5, 2)

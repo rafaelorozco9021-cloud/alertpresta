@@ -90,8 +90,8 @@ export default function ConfiguracionPage() {
           Configuración
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-warm">
-          Estos valores se proponen automáticamente al crear un préstamo. El
-          administrador puede cambiarlos para cada préstamo en particular.
+          Estos valores se aplican automáticamente al crear un préstamo:
+          interés, frecuencia de cobro y monto de la cuota.
         </p>
       </header>
 
@@ -134,7 +134,7 @@ export default function ConfiguracionPage() {
 
               <div>
                 <label className="label" htmlFor="frequency">
-                  Frecuencia de cobro por defecto
+                  Frecuencia de cobro
                 </label>
                 <select
                   id="frequency"
@@ -152,7 +152,7 @@ export default function ConfiguracionPage() {
 
               <div>
                 <label className="label" htmlFor="installmentAmount">
-                  Monto de la cuota por defecto (S/)
+                  Monto de la cuota (S/)
                 </label>
                 <input
                   id="installmentAmount"

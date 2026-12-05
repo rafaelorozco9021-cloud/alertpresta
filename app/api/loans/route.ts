@@ -102,13 +102,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Parámetros: lo enviado por el formulario o, si falta, la configuración.
+    // Parámetros: siempre desde la configuración (Setting id=1).
     const settings = await prisma.setting.findUnique({ where: { id: 1 } });
-    const interestPercent =
-      data.interestPercent ?? (settings ? toNumber(settings.interestPercent) : 10);
-    const frequency = data.frequency ?? settings?.frequency ?? "WEEKLY";
-    const installmentAmount =
-      data.installmentAmount ?? (settings ? toNumber(settings.installmentAmount) : 50);
+    const interestPercent = settings ? toNumber(settings.interestPercent) : 10;
+    const frequency = settings?.frequency ?? "WEEKLY";
+    const installmentAmount = settings ? toNumber(settings.installmentAmount) : 50;
 
     const schedule = buildSchedule({
       principal: data.principal,
