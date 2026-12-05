@@ -6,6 +6,7 @@ import { loanCreateSchema } from "@/lib/validators";
 import { dateToISO, isoToUTCDate, isValidISODate, limaTodayISO } from "@/lib/date";
 import { buildSchedule, summarizeInstallments } from "@/lib/loan";
 import { serializeClient, serializeInstallment, toNumber } from "@/lib/serialize";
+import { buildLoanCreatedMessage, sendWhatsAppText } from "@/lib/whatsapp";
 import type { LoanDTO } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -160,6 +161,27 @@ export async function POST(req: NextRequest) {
         },
       });
     });
+
+    // Notificación WhatsApp con los datos del préstamo (no bloquea la creación).
+    if (created.client.phone) {
+      const firstInstallment = created.installments[0];
+      const message = buildLoanCreatedMessage({
+        clientName: `${created.client.firstName} ${created.client.lastName}`.trim(),
+        loanId: created.id,
+        principal: toNumber(created.principal),
+        totalAmount: toNumber(created.totalAmount),
+        installmentAmount: toNumber(created.installmentAmount),
+        installmentsCount: created.installmentsCount,
+        frequency: created.frequency,
+        firstDueDate: firstInstallment
+          ? dateToISO(firstInstallment.dueDate)
+          : dateToISO(created.startDate),
+      });
+      const wa = await sendWhatsAppText(created.client.phone, message);
+      if (!wa.ok) {
+        console.warn(`[whatsapp] no se pudo notificar préstamo #${created.id}: ${wa.error}`);
+      }
+    }
 
     return NextResponse.json(toLoanDTO(created, limaTodayISO()), { status: 201 });
   } catch (error) {

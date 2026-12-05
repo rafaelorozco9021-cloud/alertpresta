@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { AUTH_COOKIE, verifyToken } from "./lib/auth";
 
 const PUBLIC_PAGES = ["/login"];
-const PUBLIC_APIS = ["/api/auth/login"];
+const PUBLIC_APIS = ["/api/auth/login", "/api/notifications/reminders"];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
