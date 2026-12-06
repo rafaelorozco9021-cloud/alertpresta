@@ -25,12 +25,3 @@ export function frequencyLabel(value: string): string {
 export function fullName(firstName: string, lastName: string): string {
   return `${firstName} ${lastName}`.trim();
 }
-
-/** Enlace de WhatsApp con prefijo de Perú (51) si no lo trae. */
-export function whatsappLink(phone: string | null | undefined): string | null {
-  if (!phone) return null;
-  const digits = phone.replace(/\D/g, "");
-  if (!digits) return null;
-  const withCountry = digits.startsWith("51") ? digits : `51${digits}`;
-  return `https://wa.me/${withCountry}`;
-}

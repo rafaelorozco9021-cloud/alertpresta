@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/client-api";
 import {
   formatDateOnly,
@@ -8,13 +8,13 @@ import {
   formatMoney,
   frequencyLabel,
   fullName,
-  whatsappLink,
 } from "@/lib/format";
 import type {
   DebtorDetail,
   DebtorLoan,
   DebtorRow,
 } from "@/lib/types";
+import { limaTodayISO } from "@/lib/date";
 import Modal from "@/components/ui/Modal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import Progress from "@/components/ui/Progress";
@@ -39,6 +39,11 @@ interface UndoTarget {
   number: number;
 }
 
+interface RenewTarget {
+  id: number;
+  balance: number;
+}
+
 export default function DeudoresPage() {
   const [rows, setRows] = useState<DebtorRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,6 +58,9 @@ export default function DeudoresPage() {
 
   const [payTarget, setPayTarget] = useState<PayTarget | null>(null);
   const [undoTarget, setUndoTarget] = useState<UndoTarget | null>(null);
+  const [renewTarget, setRenewTarget] = useState<RenewTarget | null>(null);
+  const [renewPrincipal, setRenewPrincipal] = useState("");
+  const [renewStartDate, setRenewStartDate] = useState(limaTodayISO());
   const [processing, setProcessing] = useState(false);
 
   const load = useCallback(async (query: string, currentFilter: Filter) => {
@@ -125,6 +133,37 @@ export default function DeudoresPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo deshacer el pago.");
       setUndoTarget(null);
+    } finally {
+      setProcessing(false);
+    }
+  }
+
+  function openRenew(loanId: number, balance: number) {
+    setRenewTarget({ id: loanId, balance });
+    setRenewPrincipal("");
+    setRenewStartDate(limaTodayISO());
+  }
+
+  async function handleRenew(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!renewTarget || !detail) return;
+    const principal = Number(renewPrincipal);
+    if (!Number.isFinite(principal) || principal <= 0) {
+      setError("Verifica el capital del nuevo crédito.");
+      return;
+    }
+    setProcessing(true);
+    try {
+      await apiFetch(`/api/loans/${renewTarget.id}/renew`, {
+        method: "POST",
+        body: JSON.stringify({ principal, startDate: renewStartDate }),
+      });
+      const clientId = detail.client.id;
+      setRenewTarget(null);
+      await Promise.all([refreshDetail(clientId), load(search, filter)]);
+      show("Préstamo renovado: crédito anterior saldado y nuevo crédito creado.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo renovar el préstamo.");
     } finally {
       setProcessing(false);
     }
@@ -311,28 +350,9 @@ export default function DeudoresPage() {
                     <p className="text-xs text-warm">{detail.client.notes}</p>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-2">
-                  {detail.client.phone ? (
-                    <a
-                      href={whatsappLink(detail.client.phone) ?? "#"}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-ok px-3 py-2 text-xs"
-                    >
-                      <svg
-                        width={16}
-                        height={16}
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                      >
-                        <path d="M12.04 2c-5.46 0-9.9 4.44-9.9 9.9 0 1.75.46 3.45 1.32 4.95L2 22l5.3-1.39a9.86 9.86 0 0 0 4.74 1.21h.01c5.46 0 9.9-4.44 9.9-9.9 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 18.02h-.01a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.11.82.83-3.04-.2-.31a8.17 8.17 0 0 1-1.26-4.36c0-4.54 3.7-8.23 8.24-8.23 2.2 0 4.27.86 5.82 2.42a8.18 8.18 0 0 1 2.41 5.82c0 4.54-3.7 8.21-8.24 8.21Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.16.25-.64.81-.79.98-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.14-.25-.02-.39.11-.51.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28Z" />
-                      </svg>
-                      WhatsApp
-                    </a>
-                  ) : (
-                    <span className="badge bg-white/5 text-warm">Sin teléfono</span>
-                  )}
-                </div>
+                {!detail.client.phone ? (
+                  <span className="badge bg-white/5 text-warm">Sin teléfono</span>
+                ) : null}
               </div>
             </div>
 
@@ -380,11 +400,72 @@ export default function DeudoresPage() {
                   loan={loan}
                   onPay={(id, number, amount) => setPayTarget({ id, number, amount })}
                   onUndo={(id, number) => setUndoTarget({ id, number })}
+                  onRenew={(id, balance) => openRenew(id, balance)}
                 />
               ))
             )}
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={renewTarget !== null}
+        onClose={() => setRenewTarget(null)}
+        title="Renovar préstamo"
+        subtitle="Se salda todo lo que resta del crédito anterior de un solo golpe y se crea un nuevo crédito."
+        size="md"
+      >
+        <form onSubmit={handleRenew} className="space-y-4">
+          {renewTarget ? (
+            <p className="rounded-xl border border-gold/20 bg-gold/[0.05] px-4 py-2.5 text-sm text-warm">
+              Se cancelará el saldo pendiente de{" "}
+              <span className="font-semibold text-gold">{formatMoney(renewTarget.balance)}</span> y
+              se creará un nuevo crédito. El interés, la frecuencia y la cuota se toman de
+              Configuración.
+            </p>
+          ) : null}
+          <div>
+            <label className="label" htmlFor="renewPrincipal">
+              Capital del nuevo crédito (S/)
+            </label>
+            <input
+              id="renewPrincipal"
+              className="input"
+              type="number"
+              min="0"
+              step="0.01"
+              value={renewPrincipal}
+              onChange={(event) => setRenewPrincipal(event.target.value)}
+              required
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="renewStartDate">
+              Fecha de inicio del nuevo crédito
+            </label>
+            <input
+              id="renewStartDate"
+              className="input"
+              type="date"
+              value={renewStartDate}
+              onChange={(event) => setRenewStartDate(event.target.value)}
+              required
+            />
+          </div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+            <button
+              type="button"
+              className="btn btn-ghost w-full sm:w-auto"
+              onClick={() => setRenewTarget(null)}
+              disabled={processing}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-gold w-full sm:w-auto" disabled={processing}>
+              {processing ? "Renovando…" : "Renovar"}
+            </button>
+          </div>
+        </form>
       </Modal>
 
       <ConfirmModal
@@ -444,10 +525,12 @@ function LoanBlock({
   loan,
   onPay,
   onUndo,
+  onRenew,
 }: {
   loan: DebtorLoan;
   onPay: (id: number, number: number, amount: number) => void;
   onUndo: (id: number, number: number) => void;
+  onRenew: (id: number, balance: number) => void;
 }) {
   return (
     <section className="rounded-2xl border border-white/10 bg-black/20 p-4">
@@ -463,6 +546,13 @@ function LoanBlock({
         <div className="text-right">
           <p className="text-[10px] uppercase tracking-wider text-warm">Saldo</p>
           <p className="text-sm font-semibold text-gold">{formatMoney(loan.summary.balance)}</p>
+          <button
+            type="button"
+            onClick={() => onRenew(loan.id, loan.summary.balance)}
+            className="btn btn-gold mt-2 px-3 py-1.5 text-xs"
+          >
+            Renovar
+          </button>
         </div>
       </div>
 

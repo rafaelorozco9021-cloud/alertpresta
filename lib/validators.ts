@@ -55,7 +55,19 @@ export const loanCreateSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha de inicio debe ser YYYY-MM-DD"),
 });
 
+export const renewLoanSchema = z.object({
+  principal: z.coerce
+    .number()
+    .positive("El capital debe ser mayor a 0")
+    .max(1_000_000_000),
+  startDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha de inicio debe ser YYYY-MM-DD")
+    .optional(),
+});
+
 export type ClientCreateInput = z.infer<typeof clientCreateSchema>;
 export type ClientUpdateInput = z.infer<typeof clientUpdateSchema>;
 export type SettingsInput = z.infer<typeof settingsSchema>;
 export type LoanCreateInput = z.infer<typeof loanCreateSchema>;
+export type RenewLoanInput = z.infer<typeof renewLoanSchema>;

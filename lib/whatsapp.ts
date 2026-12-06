@@ -150,6 +150,28 @@ export function buildOverdueMessage(input: {
   ].join("\n");
 }
 
+/** Préstamo anterior sin pagar: no se permite un nuevo crédito. */
+export function buildPreviousLoanUnpaidMessage(input: {
+  clientName: string;
+  balance: number;
+}): string {
+  const name = input.clientName.trim() || "cliente";
+  return [
+    `Hola ${name}, no se puede crear un nuevo crédito.`,
+    `Pague el préstamo anterior; te falta pagar ${formatMoney(input.balance)}.`,
+    `Una vez cancelado por completo podrás adquirir otro crédito.`,
+  ].join("\n");
+}
+
+/** Envía aviso a WhatsApp cuando se intenta crear un crédito con el anterior impago. */
+export async function notifyPreviousLoanUnpaid(
+  phone: string | null | undefined,
+  input: { clientName: string; balance: number },
+): Promise<WhatsAppResult | null> {
+  if (!phone) return null;
+  return sendWhatsAppText(phone, buildPreviousLoanUnpaidMessage(input));
+}
+
 /** Tipo 3: datos del préstamo recién creado. */
 export function buildLoanCreatedMessage(input: {
   clientName: string;
@@ -169,4 +191,30 @@ export function buildLoanCreatedMessage(input: {
     `Cuotas: ${input.installmentsCount} de ${formatMoney(input.installmentAmount)} (${frequencyLabel(input.frequency)}) para cancelar.`,
     `Primera cuota vence: ${formatDateOnly(input.firstDueDate)}.`,
   ].join("\n");
+}
+
+/** Envía a WhatsApp los datos del préstamo recién creado (si el cliente tiene teléfono). */
+export async function notifyLoanCreated(input: {
+  phone: string | null | undefined;
+  clientName: string;
+  loanId: number;
+  principal: number;
+  totalAmount: number;
+  installmentAmount: number;
+  installmentsCount: number;
+  frequency: Frequency;
+  firstDueDate: string;
+}): Promise<WhatsAppResult | null> {
+  if (!input.phone) return null;
+  const message = buildLoanCreatedMessage({
+    clientName: input.clientName,
+    loanId: input.loanId,
+    principal: input.principal,
+    totalAmount: input.totalAmount,
+    installmentAmount: input.installmentAmount,
+    installmentsCount: input.installmentsCount,
+    frequency: input.frequency,
+    firstDueDate: input.firstDueDate,
+  });
+  return sendWhatsAppText(input.phone, message);
 }

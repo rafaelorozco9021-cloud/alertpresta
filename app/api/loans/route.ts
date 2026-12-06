@@ -4,9 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/http";
 import { loanCreateSchema } from "@/lib/validators";
 import { dateToISO, isoToUTCDate, isValidISODate, limaTodayISO } from "@/lib/date";
-import { buildSchedule, summarizeInstallments } from "@/lib/loan";
+import { buildSchedule, round2, summarizeInstallments } from "@/lib/loan";
 import { serializeClient, serializeInstallment, toNumber } from "@/lib/serialize";
-import { buildLoanCreatedMessage, sendWhatsAppText } from "@/lib/whatsapp";
+import { notifyLoanCreated, notifyPreviousLoanUnpaid } from "@/lib/whatsapp";
 import type { LoanDTO } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -103,6 +103,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Regla: un cliente no puede tener dos créditos activos a la vez.
+    // Solo se permite renovar saldando el anterior por completo (ver /renew).
+    const previousPending = await prisma.installment.count({
+      where: { status: "PENDING", loan: { clientId: data.clientId, status: "ACTIVE" } },
+    });
+    if (previousPending > 0) {
+      const previousActive = await prisma.loan.findFirst({
+        where: { clientId: data.clientId, status: "ACTIVE" },
+        include: { installments: { where: { status: "PENDING" }, select: { amount: true } } },
+      });
+      const balance = round2(
+        (previousActive?.installments ?? []).reduce((sum, i) => sum + Number(i.amount), 0),
+      );
+      const message = "Pague el préstamo anterior antes de solicitar un nuevo crédito.";
+      const wa = await notifyPreviousLoanUnpaid(client.phone, {
+        clientName: `${client.firstName} ${client.lastName}`.trim(),
+        balance,
+      });
+      if (wa && !wa.ok) {
+        console.warn(`[whatsapp] no se pudo avisar préstamo anterior: ${wa.error}`);
+      }
+      return NextResponse.json({ error: `${message} Saldo pendiente: ${balance}.`, code: "PREVIOUS_LOAN_UNPAID", balance }, { status: 409 });
+    }
+
     // Parámetros: siempre desde la configuración (Setting id=1).
     const settings = await prisma.setting.findUnique({ where: { id: 1 } });
     const interestPercent = settings ? toNumber(settings.interestPercent) : 10;
@@ -163,24 +187,22 @@ export async function POST(req: NextRequest) {
     });
 
     // Notificación WhatsApp con los datos del préstamo (no bloquea la creación).
-    if (created.client.phone) {
-      const firstInstallment = created.installments[0];
-      const message = buildLoanCreatedMessage({
-        clientName: `${created.client.firstName} ${created.client.lastName}`.trim(),
-        loanId: created.id,
-        principal: toNumber(created.principal),
-        totalAmount: toNumber(created.totalAmount),
-        installmentAmount: toNumber(created.installmentAmount),
-        installmentsCount: created.installmentsCount,
-        frequency: created.frequency,
-        firstDueDate: firstInstallment
-          ? dateToISO(firstInstallment.dueDate)
-          : dateToISO(created.startDate),
-      });
-      const wa = await sendWhatsAppText(created.client.phone, message);
-      if (!wa.ok) {
-        console.warn(`[whatsapp] no se pudo notificar préstamo #${created.id}: ${wa.error}`);
-      }
+    const firstInstallment = created.installments[0];
+    const wa = await notifyLoanCreated({
+      phone: created.client.phone,
+      clientName: `${created.client.firstName} ${created.client.lastName}`.trim(),
+      loanId: created.id,
+      principal: toNumber(created.principal),
+      totalAmount: toNumber(created.totalAmount),
+      installmentAmount: toNumber(created.installmentAmount),
+      installmentsCount: created.installmentsCount,
+      frequency: created.frequency,
+      firstDueDate: firstInstallment
+        ? dateToISO(firstInstallment.dueDate)
+        : dateToISO(created.startDate),
+    });
+    if (wa && !wa.ok) {
+      console.warn(`[whatsapp] no se pudo notificar préstamo #${created.id}: ${wa.error}`);
     }
 
     return NextResponse.json(toLoanDTO(created, limaTodayISO()), { status: 201 });
