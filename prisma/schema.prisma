@@ -26,8 +26,8 @@ enum InstallmentStatus {
 /// Parámetros aplicados al crear un préstamo.
 model Setting {
   id                Int       @id @default(autoincrement())
-  interestPercent   Decimal   @default(10) @db.Decimal(5, 2)
-  frequency         Frequency @default(WEEKLY)
+  interestPercent   Decimal   @default(20) @db.Decimal(5, 2)
+  frequency         Frequency @default(DAILY)
   installmentAmount Decimal   @default(50) @db.Decimal(12, 2)
   updatedAt         DateTime  @updatedAt
 }

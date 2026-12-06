@@ -3,7 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/http";
 import { renewLoanSchema } from "@/lib/validators";
 import { dateToISO, isoToUTCDate, isValidISODate, limaTodayISO } from "@/lib/date";
-import { buildSchedule, summarizeInstallments } from "@/lib/loan";
+import {
+  buildSchedule,
+  computeInstallmentAmount,
+  LOAN_FREQUENCY,
+  LOAN_INTEREST_PERCENT,
+  summarizeInstallments,
+} from "@/lib/loan";
 import { serializeClient, serializeInstallment, toNumber } from "@/lib/serialize";
 import { notifyLoanCreated } from "@/lib/whatsapp";
 import type { LoanDTO } from "@/lib/types";
@@ -54,11 +60,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       );
     }
 
-    // Parámetros del nuevo crédito: siempre desde la configuración.
-    const settings = await prisma.setting.findUnique({ where: { id: 1 } });
-    const interestPercent = settings ? toNumber(settings.interestPercent) : 10;
-    const frequency = settings?.frequency ?? "WEEKLY";
-    const installmentAmount = settings ? toNumber(settings.installmentAmount) : 50;
+    // Reglas fijas: interés 20%, frecuencia diaria, cuota 5% del capital.
+    const interestPercent = LOAN_INTEREST_PERCENT;
+    const frequency = LOAN_FREQUENCY;
+    const installmentAmount = computeInstallmentAmount(data.principal);
 
     const schedule = buildSchedule({
       principal: data.principal,

@@ -9,12 +9,17 @@ import {
   frequencyLabel,
   fullName,
 } from "@/lib/format";
-import { buildSchedule } from "@/lib/loan";
+import {
+  buildSchedule,
+  computeInstallmentAmount,
+  INSTALLMENT_PERCENT_OF_PRINCIPAL,
+  LOAN_FREQUENCY,
+  LOAN_INTEREST_PERCENT,
+} from "@/lib/loan";
 import { limaTodayISO } from "@/lib/date";
 import type {
   ClientDTO,
   LoanDTO,
-  SettingsDTO,
 } from "@/lib/types";
 import Modal from "@/components/ui/Modal";
 import Progress from "@/components/ui/Progress";
@@ -25,12 +30,6 @@ interface LoanForm {
   principal: string;
   startDate: string;
 }
-
-const FALLBACK_SETTINGS: SettingsDTO = {
-  interestPercent: 10,
-  frequency: "WEEKLY",
-  installmentAmount: 50,
-};
 
 export default function PrestamosPage() {
   const [loans, setLoans] = useState<LoanDTO[]>([]);
@@ -46,7 +45,6 @@ export default function PrestamosPage() {
     principal: "",
     startDate: limaTodayISO(),
   });
-  const [settings, setSettings] = useState<SettingsDTO>(FALLBACK_SETTINGS);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -76,11 +74,7 @@ export default function PrestamosPage() {
     setPreparing(true);
     setFormError(null);
     try {
-      const [loadedSettings, activeClients] = await Promise.all([
-        apiFetch<SettingsDTO>("/api/settings").catch(() => FALLBACK_SETTINGS),
-        apiFetch<ClientDTO[]>("/api/clients?active=1"),
-      ]);
-      setSettings(loadedSettings);
+      const activeClients = await apiFetch<ClientDTO[]>("/api/clients?active=1");
       setClients(activeClients);
       setForm({
         clientId: "",
@@ -103,15 +97,15 @@ export default function PrestamosPage() {
     try {
       return buildSchedule({
         principal,
-        interestPercent: settings.interestPercent,
-        installmentAmount: settings.installmentAmount,
-        frequency: settings.frequency,
+        interestPercent: LOAN_INTEREST_PERCENT,
+        installmentAmount: computeInstallmentAmount(principal),
+        frequency: LOAN_FREQUENCY,
         startDate: form.startDate,
       });
     } catch {
       return null;
     }
-  }, [form, settings]);
+  }, [form]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -359,7 +353,7 @@ export default function PrestamosPage() {
         open={newOpen}
         onClose={() => setNewOpen(false)}
         title="Nuevo préstamo"
-        subtitle="El interés, la frecuencia de cobro y la cuota se toman de Configuración."
+        subtitle="Se suma 20% de interés al prestado; cuota diaria 5% del capital sin interés."
         size="xl"
       >
         {preparing ? (
@@ -426,11 +420,10 @@ export default function PrestamosPage() {
               </div>
             </div>
 
-            {/* Parámetros aplicados desde Configuración */}
             <p className="rounded-xl border border-white/5 bg-white/[0.02] px-4 py-2.5 text-xs text-warm">
-              Según Configuración: {settings.interestPercent}% de interés ·{" "}
-              {frequencyLabel(settings.frequency)} · cuota{" "}
-              {formatMoney(settings.installmentAmount)}.
+              Se suma {LOAN_INTEREST_PERCENT}% de interés al prestado ·{" "}
+              {frequencyLabel(LOAN_FREQUENCY)} · cuota {INSTALLMENT_PERCENT_OF_PRINCIPAL}% del
+              capital sin interés.
             </p>
 
             {/* Vista previa del cronograma antes de confirmar */}

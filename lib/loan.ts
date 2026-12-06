@@ -15,6 +15,30 @@ export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
+/**
+ * La cuota depende del monto prestado SIN intereses: 5% del capital.
+ * (El interés no entra en la base de la cuota.)
+ */
+export const INSTALLMENT_PERCENT_OF_PRINCIPAL = 5;
+
+/**
+ * Interés fijo de los préstamos: 20% calculado una sola vez al crear el
+ * préstamo y sumado al total a pagar. NO es interés diario/compuesto.
+ */
+export const LOAN_INTEREST_PERCENT = 20;
+
+/** Frecuencia fija de cobro de los préstamos (pago diario, no interés diario). */
+export const LOAN_FREQUENCY: Frequency = "DAILY";
+
+/**
+ * Monto de cuota que corresponde según el capital (5% del prestado).
+ * Ej.: S/100 -> S/5, S/200 -> S/10, S/300 -> S/15, S/400 -> S/20, S/500 -> S/25.
+ * Mínimo S/0.01. No depende de la configuración.
+ */
+export function computeInstallmentAmount(principal: number): number {
+  return Math.max(0.01, round2(principal * (INSTALLMENT_PERCENT_OF_PRINCIPAL / 100)));
+}
+
 /** Suma un período de cobro a una fecha YYYY-MM-DD según la frecuencia. */
 export function addPeriod(iso: string, periods: number, frequency: Frequency): string {
   switch (frequency) {

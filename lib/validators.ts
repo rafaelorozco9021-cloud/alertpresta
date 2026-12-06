@@ -32,18 +32,6 @@ export const clientUpdateSchema = clientCreateSchema.partial().extend({
   active: z.boolean().optional(),
 });
 
-export const settingsSchema = z.object({
-  interestPercent: z.coerce
-    .number()
-    .min(0, "El interés no puede ser negativo")
-    .max(1000, "El interés es demasiado alto"),
-  frequency: z.enum(["DAILY", "WEEKLY", "MONTHLY"]),
-  installmentAmount: z.coerce
-    .number()
-    .positive("El monto de la cuota debe ser mayor a 0")
-    .max(1_000_000_000),
-});
-
 export const loanCreateSchema = z.object({
   clientId: z.coerce.number().int().positive("Cliente inválido"),
   principal: z.coerce
@@ -68,6 +56,5 @@ export const renewLoanSchema = z.object({
 
 export type ClientCreateInput = z.infer<typeof clientCreateSchema>;
 export type ClientUpdateInput = z.infer<typeof clientUpdateSchema>;
-export type SettingsInput = z.infer<typeof settingsSchema>;
 export type LoanCreateInput = z.infer<typeof loanCreateSchema>;
 export type RenewLoanInput = z.infer<typeof renewLoanSchema>;

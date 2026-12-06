@@ -17,12 +17,6 @@ export interface ClientDTO {
   loanCount?: number;
 }
 
-export interface SettingsDTO {
-  interestPercent: number;
-  frequency: Frequency;
-  installmentAmount: number;
-}
-
 export interface InstallmentDTO {
   id: number;
   number: number;

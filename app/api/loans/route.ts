@@ -4,7 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/http";
 import { loanCreateSchema } from "@/lib/validators";
 import { dateToISO, isoToUTCDate, isValidISODate, limaTodayISO } from "@/lib/date";
-import { buildSchedule, round2, summarizeInstallments } from "@/lib/loan";
+import {
+  buildSchedule,
+  computeInstallmentAmount,
+  LOAN_FREQUENCY,
+  LOAN_INTEREST_PERCENT,
+  round2,
+  summarizeInstallments,
+} from "@/lib/loan";
 import { serializeClient, serializeInstallment, toNumber } from "@/lib/serialize";
 import { notifyLoanCreated, notifyPreviousLoanUnpaid } from "@/lib/whatsapp";
 import type { LoanDTO } from "@/lib/types";
@@ -127,11 +134,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `${message} Saldo pendiente: ${balance}.`, code: "PREVIOUS_LOAN_UNPAID", balance }, { status: 409 });
     }
 
-    // Parámetros: siempre desde la configuración (Setting id=1).
-    const settings = await prisma.setting.findUnique({ where: { id: 1 } });
-    const interestPercent = settings ? toNumber(settings.interestPercent) : 10;
-    const frequency = settings?.frequency ?? "WEEKLY";
-    const installmentAmount = settings ? toNumber(settings.installmentAmount) : 50;
+    // Reglas fijas: interés 20%, frecuencia diaria, cuota 5% del capital.
+    const interestPercent = LOAN_INTEREST_PERCENT;
+    const frequency = LOAN_FREQUENCY;
+    const installmentAmount = computeInstallmentAmount(data.principal);
 
     const schedule = buildSchedule({
       principal: data.principal,

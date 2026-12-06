@@ -420,8 +420,8 @@ export default function DeudoresPage() {
             <p className="rounded-xl border border-gold/20 bg-gold/[0.05] px-4 py-2.5 text-sm text-warm">
               Se cancelará el saldo pendiente de{" "}
               <span className="font-semibold text-gold">{formatMoney(renewTarget.balance)}</span> y
-              se creará un nuevo crédito. El interés, la frecuencia y la cuota se toman de
-              Configuración.
+              se creará un nuevo crédito. Se suma 20% de interés al prestado; cuota diaria 5% del
+              capital sin interés.
             </p>
           ) : null}
           <div>

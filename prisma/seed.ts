@@ -81,16 +81,6 @@ async function main() {
   await prisma.installment.deleteMany();
   await prisma.loan.deleteMany();
   await prisma.client.deleteMany();
-  await prisma.setting.deleteMany();
-
-  await prisma.setting.create({
-    data: {
-      id: 1,
-      interestPercent: 10,
-      frequency: "WEEKLY",
-      installmentAmount: 100,
-    },
-  });
 
   const today = limaTodayISO();
 
