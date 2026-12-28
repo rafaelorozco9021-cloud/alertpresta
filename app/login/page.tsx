@@ -1,7 +1,14 @@
-"use client";
+﻿"use client";
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+
+function safeNextPath(value: string | null): string {
+  if (!value) return "/dashboard";
+  if (!value.startsWith("/") || value.startsWith("//")) return "/dashboard";
+  if (value.includes("\\")) return "/dashboard";
+  return value;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,7 +20,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     const next = new URLSearchParams(window.location.search).get("next");
-    if (next && next.startsWith("/")) setNextPath(next);
+    setNextPath(safeNextPath(next));
   }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

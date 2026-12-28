@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/http";
 import { dateToISO, limaTodayISO } from "@/lib/date";
 import { round2, summarizeInstallments } from "@/lib/loan";
-import { serializeClient, serializeInstallment, toNumber } from "@/lib/serialize";
+import { serializeClientPrivate, serializeInstallment, toNumber } from "@/lib/serialize";
 import type { DebtorDetail, DebtorLoan, DebtorTotals } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -82,7 +82,7 @@ export async function GET(
         startDate: dateToISO(loan.startDate),
         status: loan.status,
         createdAt: loan.createdAt.toISOString(),
-        client: serializeClient(client),
+        client: serializeClientPrivate(client),
         summary,
         nextDue: summary.pending[0]?.dueDate ?? null,
         pending: summary.pending,
@@ -99,7 +99,7 @@ export async function GET(
     totals.overdueAmount = round2(totals.overdueAmount);
 
     const detail: DebtorDetail = {
-      client: serializeClient(client, client.loans.length),
+      client: serializeClientPrivate(client, client.loans.length),
       totals,
       loans,
     };

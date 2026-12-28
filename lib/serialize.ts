@@ -1,4 +1,4 @@
-import type { ClientDTO, Frequency, InstallmentDTO, InstallmentStatus } from "./types";
+﻿import type { ClientDTO, Frequency, InstallmentDTO, InstallmentStatus } from "./types";
 import { dateToISO } from "./date";
 
 interface RawInstallment {
@@ -60,4 +60,8 @@ export function serializeClient(client: RawClient, loanCount?: number): ClientDT
     createdAt: client.createdAt.toISOString(),
     ...(loanCount === undefined ? {} : { loanCount }),
   };
+}
+
+export function serializeClientPrivate(client: RawClient, loanCount?: number): ClientDTO {
+  return serializeClient(client, loanCount);
 }

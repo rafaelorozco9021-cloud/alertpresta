@@ -1,10 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/http";
 import { limaTodayISO } from "@/lib/date";
 import { summarizeInstallments } from "@/lib/loan";
 import { serializeInstallment } from "@/lib/serialize";
 import { AUTH_COOKIE, verifyToken } from "@/lib/auth";
+import { safeEqual } from "@/lib/security";
 import {
   buildDueTodayMessage,
   buildOverdueMessage,
@@ -24,13 +25,13 @@ export const dynamic = "force-dynamic";
  * Autenticación: sesión de administrador o header
  *   x-notifications-token: <NOTIFICATIONS_TOKEN>
  *
- * Query: ?dry=1  -> no envía, solo reporta a quién se enviaría.
+ * POST ejecuta el envío. GET solo dry-run (no envía mensajes).
  */
 
 async function authorized(req: NextRequest): Promise<boolean> {
   const expected = process.env.NOTIFICATIONS_TOKEN ?? "";
   const provided = req.headers.get("x-notifications-token") ?? "";
-  if (expected.length > 0 && provided === expected) return true;
+  if (expected && provided && safeEqual(provided, expected)) return true;
 
   const sessionToken = req.cookies.get(AUTH_COOKIE)?.value;
   if (sessionToken) {
@@ -40,13 +41,11 @@ async function authorized(req: NextRequest): Promise<boolean> {
   return false;
 }
 
-async function run(req: NextRequest) {
+async function run(req: NextRequest, dryRun: boolean) {
   try {
     if (!(await authorized(req))) {
       return NextResponse.json({ error: "No autorizado." }, { status: 401 });
     }
-
-    const dryRun = req.nextUrl.searchParams.get("dry") === "1";
 
     if (!whatsappConfigured() && !dryRun) {
       return NextResponse.json(
@@ -142,9 +141,10 @@ async function run(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  return run(req);
+  // GET nunca envía mensajes (evita disparos por navegación/CSRF).
+  return run(req, true);
 }
 
 export async function POST(req: NextRequest) {
-  return run(req);
+  return run(req, false);
 }

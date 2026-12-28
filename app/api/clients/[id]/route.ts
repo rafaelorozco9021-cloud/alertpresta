@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/http";
 import { clientUpdateSchema } from "@/lib/validators";
-import { serializeClient } from "@/lib/serialize";
+import { serializeClient, serializeClientPrivate } from "@/lib/serialize";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +37,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     }
 
     return NextResponse.json({
-      ...serializeClient(client, client.loans.length),
+      ...serializeClientPrivate(client, client.loans.length),
       loans: client.loans.map((loan) => ({
         id: loan.id,
         principal: Number(loan.principal),
@@ -56,7 +56,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     const id = parseId(params.id);
     if (!id) return NextResponse.json({ error: "Id inválido." }, { status: 400 });
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
     const data = clientUpdateSchema.parse(body);
 
     const client = await prisma.client.update({
@@ -72,7 +72,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       },
     });
 
-    return NextResponse.json(serializeClient(client));
+    return NextResponse.json(serializeClientPrivate(client));
   } catch (error) {
     return handleApiError(error);
   }
